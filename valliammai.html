@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>School Student Directory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Poppins',sans-serif;background:#f0f4f8}
+
+header{
+  background:#1e3c72;
+  color:white;
+  padding:2rem;
+  text-align:center;
+}
+
+.main{
+  max-width:1200px;
+  margin:auto;
+  padding:2rem;
+}
+
+.section{
+  background:white;
+  padding:2rem;
+  border-radius:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,.1);
+  margin-bottom:2rem;
+}
+
+/* CLASS BUTTONS */
+.class-buttons{
+  display:flex;
+  flex-wrap:wrap;
+  gap:.75rem;
+}
+.class-btn{
+  padding:.7rem 1.4rem;
+  border:2px solid #cbd5e0;
+  background:white;
+  border-radius:8px;
+  font-weight:600;
+  cursor:pointer;
+}
+.class-btn.active{
+  background:#2a5298;
+  color:white;
+  border-color:#2a5298;
+}
+
+/* FORM */
+.form-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:1.2rem;
+}
+.form-field{
+  display:flex;
+  flex-direction:column;
+}
+.form-field label{
+  font-weight:600;
+  margin-bottom:6px;
+}
+.form-field input,
+.form-field select{
+  padding:.75rem;
+  height:44px;
+  border-radius:6px;
+  border:2px solid #e2e8f0;
+}
+select:disabled{
+  background:#edf2f7;
+  font-weight:600;
+}
+
+@media(max-width:900px){
+  .form-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:500px){
+  .form-grid{grid-template-columns:1fr}
+}
+
+button.primary{
+  background:#2a5298;
+  color:white;
+  border:none;
+  padding:.9rem 1.8rem;
+  border-radius:8px;
+  font-weight:600;
+  cursor:pointer;
+  margin-top:1.2rem;
+}
+
+/* TABLE */
+table{
+  width:100%;
+  border-collapse:collapse;
+}
+th,td{
+  padding:.8rem;
+  border-bottom:1px solid #e2e8f0;
+}
+thead{
+  background:#2a5298;
+  color:white;
+}
+.delete-btn{
+  background:#e53e3e;
+  color:white;
+  border:none;
+  padding:.4rem .8rem;
+  border-radius:5px;
+  cursor:pointer;
+}
+.edit-btn{
+  background:#edf2f7;
+  border:2px solid #cbd5e0;
+  padding:.4rem .8rem;
+  border-radius:5px;
+  cursor:pointer;
+  margin-right:.4rem;
+}
+
+.export-bar{
+  display:flex;
+  gap:.7rem;
+  margin-bottom:1rem;
+}
+.export-btn{
+  padding:.6rem 1.2rem;
+  border:2px solid #cbd5e0;
+  background:white;
+  border-radius:6px;
+  cursor:pointer;
+  font-weight:600;
+}
+
+.empty{
+  text-align:center;
+  color:#718096;
+  padding:2rem;
+}
+
+@media print{
+  header,.form-section,.export-bar{display:none}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🏫 Valliammai Matriculation School</h1>
+  <p>Student Directory</p>
+</header>
+
+<div class="main">
+
+<!-- CLASS SELECT -->
+<div class="section">
+  <h2>Select Class</h2><br>
+  <div class="class-buttons" id="classButtons"></div>
+</div>
+
+<!-- ADD / EDIT STUDENT -->
+<div class="section form-section">
+  <h2>➕ Add / Edit Student</h2><br>
+
+  <form id="studentForm">
+    <div class="form-grid">
+
+      <div class="form-field">
+        <label>Student Name</label>
+        <input id="studentName" required>
+      </div>
+
+      <div class="form-field">
+        <label>Class</label>
+        <input id="studentClass" readonly>
+      </div>
+
+      <div class="form-field">
+        <label>Course</label>
+        <select id="course" disabled>
+          <option>STEM Adventures</option>
+          <option>STEM Logics</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label>Percentage</label>
+        <input id="percentage" placeholder="70">
+      </div>
+
+    </div>
+
+    <button class="primary" id="submitBtn">Add Student</button>
+  </form>
+</div>
+
+<!-- STUDENT LIST -->
+<div class="section">
+  <h2>👥 Students</h2><br>
+
+  <div class="export-bar">
+    <button class="export-btn" onclick="exportCSV()">📊 Export CSV</button>
+    <button class="export-btn" onclick="window.print()">🖨 Print</button>
+  </div>
+
+  <div id="studentCount"></div><br>
+  <div id="tableArea"></div>
+</div>
+
+</div>
+
+<script>
+const CLASSES = [
+  'III','IV','V',
+  'VI','VII','VIII'
+];
+
+let students = [];
+let currentClass = CLASSES[0];
+let editStudentId = null;
+
+/* STORAGE */
+function saveData(){
+  localStorage.setItem("studentsData", JSON.stringify(students));
+}
+function loadData(){
+  const data = localStorage.getItem("studentsData");
+  if(data) students = JSON.parse(data);
+}
+
+/* ROLL NUMBER */
+function getNextRollNo(){
+  return students.length
+    ? Math.max(...students.map(s => s.rollNo)) + 1
+    : 1;
+}
+
+/* INIT */
+function init(){
+  loadData();
+
+  CLASSES.forEach(cls=>{
+    const btn=document.createElement('button');
+    btn.textContent=cls;
+    btn.className='class-btn';
+    btn.onclick=()=>selectClass(cls,btn);
+    if(cls===currentClass) btn.classList.add('active');
+    classButtons.appendChild(btn);
+  });
+
+  updateForm();
+  render();
+}
+
+/* CLASS CHANGE */
+function selectClass(cls,btn){
+  currentClass=cls;
+  document.querySelectorAll('.class-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  updateForm();
+  render();
+}
+
+/* COURSE AUTO SELECTION */
+function updateForm(){
+  studentClass.value = currentClass;
+  let roman=currentClass.replace(/[AB]/g,'');
+  let map={III:3,IV:4,V:5,VI:6,VII:7,VIII:8};
+  course.value = map[roman] >= 6 ? "STEM Logics" : "STEM Adventures";
+}
+
+/* ADD / UPDATE STUDENT */
+studentForm.onsubmit = e => {
+  e.preventDefault();
+
+  if(editStudentId === null){
+    students.push({
+      id: Date.now(),
+      rollNo: getNextRollNo(),
+      name: studentName.value,
+      class: currentClass,
+      course: course.value,
+      percentage: percentage.value
+    });
+  } else {
+    const student = students.find(s => s.id === editStudentId);
+    student.name = studentName.value;
+    student.percentage = percentage.value;
+    editStudentId = null;
+    submitBtn.textContent = "Add Student";
+  }
+
+  saveData();
+  e.target.reset();
+  updateForm();
+  render();
+};
+
+/* EDIT */
+function editStudent(id){
+  const student = students.find(s => s.id === id);
+  if(!student) return;
+
+  studentName.value = student.name;
+  percentage.value = student.percentage;
+  currentClass = student.class;
+
+  updateForm();
+  editStudentId = id;
+  submitBtn.textContent = "Update Student";
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* DELETE */
+function del(id){
+  students = students.filter(s => s.id !== id);
+  saveData();
+  render();
+}
+
+/* RENDER TABLE */
+function render(){
+  const list = students.filter(s => s.class === currentClass);
+  studentCount.textContent = `${list.length} students in Class ${currentClass}`;
+
+  if(!list.length){
+    tableArea.innerHTML = `<div class="empty">No students yet</div>`;
+    return;
+  }
+
+  tableArea.innerHTML = `
+  <table>
+    <thead>
+      <tr>
+        <th>Roll No</th>
+        <th>Name</th>
+        <th>Class</th>
+        <th>Course</th>
+        <th>%</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${list.map(s=>`
+      <tr>
+        <td>${s.rollNo}</td>
+        <td>${s.name}</td>
+        <td>${s.class}</td>
+        <td>${s.course}</td>
+        <td>${s.percentage || '-'}</td>
+        <td>
+          <button class="edit-btn" onclick="editStudent(${s.id})">Edit</button>
+          <button class="delete-btn" onclick="del(${s.id})">Delete</button>
+        </td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+/* EXPORT CSV */
+function exportCSV(){
+  let rows=[['Roll No','Name','Class','Course','Percentage']];
+  students.forEach(s=>rows.push([s.rollNo,s.name,s.class,s.course,s.percentage]));
+  let csv=rows.map(r=>r.join(',')).join('\n');
+  let blob=new Blob([csv],{type:'text/csv'});
+  let a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='students.csv';
+  a.click();
+}
+
+init();
+</script>
+
+</body>
+</html>
